@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10091e">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>GLITCH: Destruidor de Mundos</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10091e;color:#fff;font-family:system-ui,sans-serif;touch-action:none}canvas{display:block}
+#hud{position:fixed;inset:env(safe-area-inset-top,0) 0 auto 0;display:flex;justify-content:space-between;padding:10px;gap:8px;pointer-events:none;text-shadow:0 2px 4px #000}
+.pill{background:#130d20d9;border:1px solid #8453bd;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:800}
+#hint{position:fixed;top:58px;left:50%;transform:translateX(-50%);background:#130d20c9;padding:7px 11px;border-radius:10px;font-size:12px;white-space:nowrap;pointer-events:none;color:#e8d9ff}
+#joy{position:fixed;left:17px;bottom:calc(20px + env(safe-area-inset-bottom));width:132px;height:132px;border:2px solid #c59aff88;border-radius:50%;background:#1c103b77;touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:#d7b6ffbb;border:2px solid white}
+#attack{position:fixed;right:22px;bottom:calc(32px + env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;border:2px solid #e4b9ff;background:#742bbddd;color:#fff;font-weight:900;font-size:13px}
+#overlay{position:fixed;inset:0;background:linear-gradient(#0c0719d9,#120923f2);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
+#box{max-width:430px;width:100%;background:#1c1230;border:1px solid #8656bd;border-radius:20px;padding:22px;box-shadow:0 0 40px #8a32d633}
+h1{font-size:clamp(25px,7vw,36px);margin:0 0 8px;color:#d9b6ff}p{color:#e1d7ed;line-height:1.48;font-size:14px}button{font:800 16px system-ui;border:0;border-radius:12px;padding:13px 20px;background:#b77aff;color:#170a25}
+#status{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);background:#130d20d9;border:1px solid #8453bd;padding:7px 12px;border-radius:10px;font-size:12px;white-space:nowrap;pointer-events:none}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="hud"><div class="pill" id="hp">💜 VIDA 100</div><div class="pill" id="shards">◆ CRISTAIS 0/5</div><div class="pill" id="foes">☠ INIMIGOS 0</div></div>
+<div id="hint">Arraste o lado direito para olhar • Joystick para andar</div>
+<div id="joy"><div id="knob"></div></div>
+<button id="attack">⚔️ ATACAR</button>
+<div id="status">Encontre 5 cristais roxos e alcance o portal.</div>
+<div id="overlay"><div id="box"><h1>💜 GLITCH: DESTRUIDOR DE MUNDOS</h1><p>Explore uma dimensão quebrada, derrote criaturas corrompidas, recolha 5 cristais e abra o portal de saída.</p><p><b>Celular:</b> joystick esquerdo para andar; arraste o lado direito da tela para olhar; botão ATACAR para golpear.<br><b>Computador:</b> WASD para andar, mouse para olhar e clique ou espaço para atacar.</p><button id="start">ENTRAR NO MUNDO</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x10091e);scene.fog=new THREE.Fog(0x10091e,17,75);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9b75d8,0x21142b,1.8));
+const moon=new THREE.DirectionalLight(0xd5b6ff,2.2);moon.position.set(-12,22,8);moon.castShadow=true;scene.add(moon);
+const purple=new THREE.PointLight(0x9a36ff,28,34);purple.position.set(0,5,0);scene.add(purple);
+const floorMat=new THREE.MeshStandardMaterial({color:0x242036,roughness:.95});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(120,120),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.15;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(120,60,0x603b87,0x302247);grid.position.y=-.13;scene.add(grid);
+function box(x,y,z,sx,sy,sz,color,em=0){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:em}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function crystal(x,z){let g=new THREE.Mesh(new THREE.OctahedronGeometry(.55),new THREE.MeshStandardMaterial({color:0xd7a3ff,emissive:0x9b35ff,emissiveIntensity:2,metalness:.3,roughness:.2}));g.position.set(x,1,z);g.castShadow=true;scene.add(g);crystals.push(g)}
+// ruínas e pilares
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*95,z=(Math.random()-.5)*95;if(Math.hypot(x,z)<10)continue;let h=2+Math.random()*7;let p=box(x,h/2,z,1.4+Math.random()*2,h,1.4+Math.random()*2,0x302743);p.rotation.y=Math.random()*1.5}
+for(let i=0;i<55;i++){let x=(Math.random()-.5)*100,z=(Math.random()-.5)*100;let s=.15+Math.random()*.3;let rock=box(x,s,z,s*2,s*2,s*2,0x57336f,.2)}
+let crystals=[],enemies=[];
+crystal(-9,-10);crystal(12,-14);crystal(-17,12);crystal(16,13);crystal(0,24);
+const portal=new THREE.Group();portal.position.set(0,2,-34);scene.add(portal);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2.2,.22,12,48),new THREE.MeshStandardMaterial({color:0x8738d6,emissive:0x8b24ff,emissiveIntensity:2}));portal.add(ring);
+const core=new THREE.Mesh(new THREE.CircleGeometry(1.95,32),new THREE.MeshBasicMaterial({color:0x291044,transparent:true,opacity:.8,side:THREE.DoubleSide}));portal.add(core);
+const portalLight=new THREE.PointLight(0x9e31ff,0,14);portalLight.position.set(0,2,-34);scene.add(portalLight);
+function enemy(x,z){let group=new THREE.Group();let body=new THREE.Mesh(new THREE.DodecahedronGeometry(.8),new THREE.MeshStandardMaterial({color:0x592a70,emissive:0x260b38,emissiveIntensity:.8}));body.position.y=.9;group.add(body);let eyeMat=new THREE.MeshBasicMaterial({color:0xff4bcb});for(let xx of [-.27,.27]){let e=new THREE.Mesh(new THREE.SphereGeometry(.1,8,8),eyeMat);e.position.set(xx,1.05,.68);group.add(e)}group.position.set(x,0,z);scene.add(group);enemies.push({group,hp:3,hit:0})}
+enemy(7,-8);enemy(-13,-4);enemy(11,10);enemy(-8,17);enemy(0,-24);
+const player={pos:new THREE.Vector3(0,1.65,8),yaw:0,pitch:0,hp:100,attackCd:0,damageFlash:0};
+camera.position.copy(player.pos);
+const sword=new THREE.Group();const blade=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1.25),new THREE.MeshStandardMaterial({color:0x171222,metalness:.9,roughness:.15,emissive:0x6b20a5,emissiveIntensity:.8}));blade.position.z=-.55;sword.add(blade);const guard=new THREE.Mesh(new THREE.BoxGeometry(.5,.09,.13),new THREE.MeshStandardMaterial({color:0xb879ff,metalness:.7}));guard.position.z=.05;sword.add(guard);sword.position.set(.48,-.42,-.75);camera.add(sword);scene.add(camera);
+let collected=0,started=false,ended=false,last=performance.now(),joy={x:0,y:0},keys={},lookPointer=null,lookX=0;
+function updateHud(){document.getElementById('hp').textContent='💜 VIDA '+Math.max(0,Math.ceil(player.hp));document.getElementById('shards').textContent='◆ CRISTAIS '+collected+'/5';document.getElementById('foes').textContent='☠ INIMIGOS '+enemies.length}
+function finish(win){ended=true;started=false;document.getElementById('overlay').classList.remove('hidden');document.getElementById('box').innerHTML=win?'<h1>🌌 MUNDO SALVO!</h1><p>O Glitch atravessou o portal. A dimensão foi libertada!</p><button onclick="location.reload()">JOGAR NOVAMENTE</button>':'<h1>💀 GLITCH DERROTADO</h1><p>As criaturas corrompidas venceram desta vez.</p><button onclick="location.reload()">TENTAR NOVAMENTE</button>'}
+document.getElementById('start').onclick=()=>{started=true;document.getElementById('overlay').classList.add('hidden');last=performance.now();renderer.domElement.requestPointerLock?.();};
+function attack(){if(!started||ended||player.attackCd>0)return;player.attackCd=.55;sword.rotation.x=-1.2;setTimeout(()=>sword.rotation.x=0,150);for(let i=enemies.length-1;i>=0;i--){let e=enemies[i],v=e.group.position.clone().sub(player.pos);let dist=v.length();v.y=0;v.normalize();let forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));if(dist<3.4&&forward.dot(v)>.35){e.hp--;e.hit=.18;if(e.hp<=0){scene.remove(e.group);enemies.splice(i,1);updateHud()}}}}
+document.getElementById('attack').onclick=attack;
+function move(dt){let f=joy.y+(keys.KeyW||keys.ArrowUp?-1:0)+(keys.KeyS||keys.ArrowDown?1:0),r=joy.x+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);let v=new THREE.Vector3(r,0,f);if(v.length()>1)v.normalize();let forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));player.pos.addScaledVector(forward,-v.z*dt*7);player.pos.addScaledVector(right,v.x*dt*7);player.pos.x=THREE.MathUtils.clamp(player.pos.x,-54,54);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-54,54)}
+function tick(dt){if(!started||ended)return;move(dt);player.attackCd=Math.max(0,player.attackCd-dt);camera.position.copy(player.pos);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;crystals.forEach((c,i)=>{c.rotation.y+=dt*1.5;c.position.y=1+Math.sin(performance.now()*.002+i)*.18;if(c.visible&&player.pos.distanceTo(c.position)<1.7){c.visible=false;collected++;document.getElementById('status').textContent='Cristal recolhido! '+collected+'/5';updateHud();if(collected===5){portalLight.intensity=22;ring.material.color.set(0x9dffca);ring.material.emissive.set(0x35ff91);document.getElementById('status').textContent='Portal aberto! Encontre o portal no norte.'}}});
+for(let e of enemies){let dx=e.group.position.x-player.pos.x,dz=e.group.position.z-player.pos.z,d=Math.hypot(dx,dz);if(d>1.6){let dir=player.pos.clone().sub(e.group.position);dir.y=0;dir.normalize();e.group.position.addScaledVector(dir,dt*1.65)}else{player.hp-=dt*13;document.getElementById('status').textContent='Uma criatura está te atingindo! Afaste-se!';if(player.hp<=0){player.hp=0;updateHud();finish(false)}}e.group.position.y=.08+Math.sin(performance.now()*.004)*.1}
+if(collected>=5&&player.pos.distanceTo(portal.position)<3.2)finish(true);if(player.damageFlash>0)player.damageFlash-=dt;updateHud()}
+function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;tick(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();attack()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&started){player.yaw-=e.movementX*.0025;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.25,1.25)}});
+const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');let joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);joyMove(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
+function joyMove(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),max=43;if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
+function joyEnd(e){if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}}
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+let touchLook=null,lastTouchX=0,lastTouchY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.clientX>innerWidth*.38){touchLook=e.pointerId;lastTouchX=e.clientX;lastTouchY=e.clientY;renderer.domElement.setPointerCapture(touchLook)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===touchLook){let dx=e.clientX-lastTouchX,dy=e.clientY-lastTouchY;player.yaw-=dx*.006;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.004,-1.25,1.25);lastTouchX=e.clientX;lastTouchY=e.clientY}});
+function touchEnd(e){if(e.pointerId===touchLook)touchLook=null}renderer.domElement.addEventListener('pointerup',touchEnd);renderer.domElement.addEventListener('pointercancel',touchEnd);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+updateHud();
+</script>
+</body></html>

@@ -1,0 +1,11 @@
+{
+  "name": "GLITCH: Destruidor de Mundos",
+  "short_name": "GLITCH 3D",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#10091e",
+  "theme_color": "#10091e",
+  "description": "Explore e lute em uma dimensão corrompida com o Glitch."
+}
